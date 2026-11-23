@@ -61,29 +61,45 @@ public final class Strategies {
         private final int bound;
 
         private final List<Integer> path = new ArrayList<>();
-        private final List<Integer> sizes = new ArrayList<>();
+        private final List<List<Integer>> options = new ArrayList<>();
 
         private int depthPtr;
+        private int preemptions;
 
         public Dfs(int bound) {
+            if (bound < 0) {
+                throw new IllegalArgumentException("bound must be non-negative");
+            }
             this.bound = bound;
         }
 
         /** Подготовиться к новому прогону (позиция в пути, счётчик вытеснений). */
         public void beginRun() {
             this.depthPtr = 0;
+            this.preemptions = 0;
         }
 
         public int pick(List<Integer> enabled, int last) {
             if (depthPtr == path.size()) {
+                List<Integer> allowed = new ArrayList<>();
+                boolean lastEnabled = enabled.contains(last);
+                for (int thread : enabled) {
+                    if (preemptions < bound || !lastEnabled || thread == last) {
+                        allowed.add(thread);
+                    }
+                }
                 path.add(0);
-                sizes.add(enabled.size());
+                options.add(allowed);
             }
 
             int choice = path.get(depthPtr);
+            int selected = options.get(depthPtr).get(choice);
+            if (selected != last && enabled.contains(last)) {
+                preemptions++;
+            }
             depthPtr++;
 
-            return enabled.get(choice);
+            return selected;
         }
 
         /** Выбрать следующий путь; false — дерево обойдено. */
@@ -92,14 +108,14 @@ public final class Strategies {
             for (int i = path.size() - 1; i >= 0; i--) {
                 int next = path.get(i) + 1;
 
-                if (next < sizes.get(i)) {
+                if (next < options.get(i).size()) {
                     // Меняем выбор на следующий вариант
                     path.set(i, next);
 
                     // Все последующие развилки нужно забыть
                     while (path.size() > i + 1) {
                         path.removeLast();
-                        sizes.removeLast();
+                        options.removeLast();
                     }
 
                     return true;
